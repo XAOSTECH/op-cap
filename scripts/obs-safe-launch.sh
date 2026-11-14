@@ -141,11 +141,11 @@ parse_args() {
       --)
         shift
         if [ "$#" -gt 0 ]; then
-          OBS_ARGS="$OBS_ARGS $*"
+          OBS_ARGS="${OBS_ARGS:+$OBS_ARGS }$*"
         fi
         break;;
       *)
-        OBS_ARGS="$OBS_ARGS $1"; shift;;
+        OBS_ARGS="${OBS_ARGS:+$OBS_ARGS }$1"; shift;;
     esac
   done
 }
@@ -769,7 +769,8 @@ EOF
 # Run OBS process. In --no-device mode, prefer a process-level device sandbox so OBS cannot enumerate /dev/video* even if it probes hardware globally.
 run_obs() {
   # Safe-mode flag is determined by the caller (main loop) so it is set in the parent shell rather than a pipe subshell, which cannot propagate variable writes back to the parent.
-  local _safe_flag="${1:---safe-mode}"
+  # Use ${1-} (not ${1:-}) so an explicitly-passed empty string means "no safe mode" rather than falling back to --safe-mode.
+  local _safe_flag="${1---safe-mode}"
   # --startstreaming is silently ignored by OBS when --safe-mode is active (source: LoadData guard).
   [[ "${OBS_ARGS:-}" =~ "--startstreaming" ]] && _safe_flag=""
 
@@ -777,13 +778,14 @@ run_obs() {
     probe_sandbox_support
     if [ "$SANDBOX_SUPPORTED" -eq 1 ]; then
       log_info "--no-device: launching OBS with systemd PrivateDevices sandbox"
+      # shellcheck disable=SC2086
       systemd-run --user --wait --collect \
         --property=PrivateDevices=yes \
         --property=PrivateTmp=yes \
         --property=ProtectControlGroups=yes \
         --property=ProtectKernelTunables=yes \
         --quiet \
-        obs "$_safe_flag" --disable-missing-files-check "$OBS_ARGS"
+        obs ${_safe_flag:+"$_safe_flag"} --disable-missing-files-check $OBS_ARGS
       return $?
     fi
 
@@ -795,13 +797,15 @@ run_obs() {
     local _shim="$BASEDIR/src/hide_v4l2.so"
     if [ -f "$_shim" ]; then
       local _preload="${LD_PRELOAD:+$LD_PRELOAD:}$_shim"
+      # shellcheck disable=SC2086
       HIDE_V4L2_DEVICE="$DEVICE" LD_PRELOAD="$_preload" \
-        obs "$_safe_flag" --disable-missing-files-check "$OBS_ARGS"
+        obs ${_safe_flag:+"$_safe_flag"} --disable-missing-files-check $OBS_ARGS
       return $?
     fi
   fi
 
-  obs "$_safe_flag" --disable-missing-files-check "$OBS_ARGS"
+  # shellcheck disable=SC2086
+  obs ${_safe_flag:+"$_safe_flag"} --disable-missing-files-check $OBS_ARGS
 }
 
 # Check if OBS was streaming via websocket or log file
@@ -885,7 +889,7 @@ handle_obs_exit() {
     if [ "$AUTO_RESUME_ENABLED" -eq 1 ] && [ "$WAS_STREAMING" -eq 1 ]; then
       if [[ ! "$OBS_ARGS" =~ "--startstreaming" ]]; then
         log_recovery "Auto-resuming stream after crash recovery"
-        OBS_ARGS="$OBS_ARGS --startstreaming"
+        OBS_ARGS="${OBS_ARGS:+$OBS_ARGS }--startstreaming"
       fi
     fi
 
