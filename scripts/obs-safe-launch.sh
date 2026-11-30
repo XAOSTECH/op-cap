@@ -1026,8 +1026,7 @@ main() {
           touch "$CAPTURE_RESTART_SENTINEL"
           _obs_pid=$(pgrep -n -f 'obs.*--disable-missing-files-check' 2>/dev/null || pgrep -xn obs 2>/dev/null || echo "")
           if [ -n "$_obs_pid" ]; then
-            # Collect children before SIGTERM — they reparent to init after SIGKILL and become
-            # invisible to pgrep -P. CEF/browser helper processes survive SIGKILL of the main
+            # Collect children before SIGTERM — they reparent to init after SIGKILL and become invisible to pgrep -P. CEF/browser helper processes survive SIGKILL of the main
             # OBS process and hold the inherited pipeline write-fd open, stalling tee.
             _obs_children=$(pgrep -P "$_obs_pid" 2>/dev/null | tr '\n' ' ') || _obs_children=""
             kill -TERM "$_obs_pid" 2>/dev/null || true
