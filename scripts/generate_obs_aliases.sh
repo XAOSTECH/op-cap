@@ -5,17 +5,17 @@ BASEDIR="$(cd "$(dirname "$0")/.." && pwd)"
 REMOVE_ONLY=0
 
 while (($#)); do
-  case "$1" in
-    --basedir)
-      BASEDIR="$2"
-      shift 2
-      ;;
-    --remove)
-      REMOVE_ONLY=1
-      shift
-      ;;
-    -h|--help)
-      cat <<'EOF'
+    case "$1" in
+        --basedir)
+            BASEDIR="$2"
+            shift 2
+            ;;
+        --remove)
+            REMOVE_ONLY=1
+            shift
+            ;;
+        -h | --help)
+            cat <<'EOF'
 Usage: generate_obs_aliases.sh [--basedir /path/to/op-cap] [--remove]
 
 Installs host launchers in /usr/local/bin:
@@ -23,43 +23,43 @@ sobs -> safe OBS with --no-loopback --no-device cobs -> choose /dev/video* and l
 
 Set OBS_SAFE_BASEDIR to override project path at runtime.
 EOF
-      exit 0
-      ;;
-    *)
-      echo "Unknown argument: $1" >&2
-      exit 1
-      ;;
-  esac
+            exit 0
+            ;;
+        *)
+            echo "Unknown argument: $1" >&2
+            exit 1
+            ;;
+    esac
 done
 
 SOBS_PATH="/usr/local/bin/sobs"
 COBS_PATH="/usr/local/bin/cobs"
 
 if [[ "$REMOVE_ONLY" -eq 1 ]]; then
-  if [[ $EUID -eq 0 ]]; then
-    rm -f "$SOBS_PATH" "$COBS_PATH"
-  else
-    sudo rm -f "$SOBS_PATH" "$COBS_PATH"
-  fi
-  echo "Removed: $SOBS_PATH, $COBS_PATH"
-  exit 0
+    if [[ $EUID -eq 0 ]]; then
+        rm -f "$SOBS_PATH" "$COBS_PATH"
+    else
+        sudo rm -f "$SOBS_PATH" "$COBS_PATH"
+    fi
+    echo "Removed: $SOBS_PATH, $COBS_PATH"
+    exit 0
 fi
 
 if [[ ! -f "$BASEDIR/scripts/obs-safe-launch.sh" ]]; then
-  echo "ERROR: $BASEDIR/scripts/obs-safe-launch.sh not found" >&2
-  exit 1
+    echo "ERROR: $BASEDIR/scripts/obs-safe-launch.sh not found" >&2
+    exit 1
 fi
 
 write_file() {
-  local path="$1"
-  local content="$2"
-  if [[ $EUID -eq 0 ]]; then
-    cat > "$path" <<< "$content"
-    chmod +x "$path"
-  else
-    printf '%s\n' "$content" | sudo tee "$path" >/dev/null
-    sudo chmod +x "$path"
-  fi
+    local path="$1"
+    local content="$2"
+    if [[ $EUID -eq 0 ]]; then
+        cat >"$path" <<<"$content"
+        chmod +x "$path"
+    else
+        printf '%s\n' "$content" | sudo tee "$path" >/dev/null
+        sudo chmod +x "$path"
+    fi
 }
 
 SOBS_CONTENT=$(cat <<EOF

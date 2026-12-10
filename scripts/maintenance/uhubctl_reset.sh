@@ -6,12 +6,12 @@ MAINTENANCE_ARGS="hubport"
 
 set -euo pipefail
 if [ $# -ne 1 ]; then
-  echo "Usage: $0 <hub:port> (e.g. 1-1.4)"
-  exit 1
+    echo "Usage: $0 <hub:port> (e.g. 1-1.4)"
+    exit 1
 fi
 if ! command -v uhubctl >/dev/null 2>&1; then
-  echo "uhubctl not found; install it (https://github.com/mvp/uhubctl)"
-  exit 1
+    echo "uhubctl not found; install it (https://github.com/mvp/uhubctl)"
+    exit 1
 fi
 HUBPORT=$1
 # Find hub based on sysfs name and turn power off/on

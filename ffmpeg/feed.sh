@@ -30,10 +30,10 @@ OUTPUT_PIX_FMT=${USB_CAPTURE_OUTPUT_PIX_FMT:-nv12}
 _SHIM_SO="$(cd "$(dirname "$0")/.." && pwd)/src/v4l2-hdr-shim.so"
 FFMPEG_LD_PRELOAD=""
 if [ -f "$_SHIM_SO" ]; then
-  FFMPEG_LD_PRELOAD="$_SHIM_SO"
+    FFMPEG_LD_PRELOAD="$_SHIM_SO"
 else
-  echo "  WARN: v4l2-hdr-shim.so not found at $_SHIM_SO — loopback colorspace will be sRGB"
-  echo "        Build with: make -C $(dirname "$_SHIM_SO") shim"
+    echo "  WARN: v4l2-hdr-shim.so not found at $_SHIM_SO — loopback colorspace will be sRGB"
+    echo "        Build with: make -C $(dirname "$_SHIM_SO") shim"
 fi
 
 # Optional overlay image (set via env, e.g. USB_CAPTURE_OVERLAY_URL or USB_CAPTURE_OVERLAY_FILE)
@@ -41,7 +41,7 @@ OVERLAY_URL=${USB_CAPTURE_OVERLAY_URL:-}
 OVERLAY_FILE=${USB_CAPTURE_OVERLAY_FILE:-}
 OVERLAY_X=${USB_CAPTURE_OVERLAY_X:-10}
 OVERLAY_Y=${USB_CAPTURE_OVERLAY_Y:-10}
-OVERLAY_SCALE=${USB_CAPTURE_OVERLAY_SCALE:-100}  # width in pixels
+OVERLAY_SCALE=${USB_CAPTURE_OVERLAY_SCALE:-100} # width in pixels
 
 # Delogo/drawbox are now DISABLED by default - set USB_CAPTURE_DELOGO_ENABLE=1 to enable
 DELOGO_ENABLE=${USB_CAPTURE_DELOGO_ENABLE:-0}
@@ -51,12 +51,12 @@ CUSTOM_FILTER=${USB_CAPTURE_FILTER:-}
 
 # Map format names to ffmpeg input pixel formats
 case "$INPUT_FORMAT" in
-  NV12) INPUT_PIX_FMT="nv12" ;;
-  YU12) INPUT_PIX_FMT="yuv420p" ;;
-  YUYV) INPUT_PIX_FMT="yuyv422" ;;
-  MJPG) INPUT_PIX_FMT="mjpeg" ;;
-  BGR3) INPUT_PIX_FMT="bgr24" ;;
-  *)    INPUT_PIX_FMT="" ;;  # let ffmpeg auto-detect
+    NV12) INPUT_PIX_FMT="nv12" ;;
+    YU12) INPUT_PIX_FMT="yuv420p" ;;
+    YUYV) INPUT_PIX_FMT="yuyv422" ;;
+    MJPG) INPUT_PIX_FMT="mjpeg" ;;
+    BGR3) INPUT_PIX_FMT="bgr24" ;;
+    *) INPUT_PIX_FMT="" ;; # let ffmpeg auto-detect
 esac
 
 # Options: configure filters
@@ -73,36 +73,36 @@ FILTERS=""
 
 # Only add delogo/drawbox if explicitly enabled
 if [ "$DELOGO_ENABLE" = "1" ]; then
-  if [ -n "$CUSTOM_FILTER" ]; then
-    FILTERS="$CUSTOM_FILTER"
-  elif [ -n "$DRAWBOX" ]; then
-    FILTERS="$DRAWBOX_FILTER"
-  elif [ -n "$DELOGO" ]; then
-    FILTERS="$DELOGO_FILTER"
-  fi
+    if [ -n "$CUSTOM_FILTER" ]; then
+        FILTERS="$CUSTOM_FILTER"
+    elif [ -n "$DRAWBOX" ]; then
+        FILTERS="$DRAWBOX_FILTER"
+    elif [ -n "$DELOGO" ]; then
+        FILTERS="$DELOGO_FILTER"
+    fi
 fi
 
 # Download overlay image if URL provided
 OVERLAY_INPUT=""
 OVERLAY_FILTER=""
 if [ -n "$OVERLAY_URL" ]; then
-  OVERLAY_TMP="/tmp/usb-capture-overlay.png"
-  echo "Downloading overlay from $OVERLAY_URL"
-  curl -sL "$OVERLAY_URL" -o "$OVERLAY_TMP" 2>/dev/null || wget -q "$OVERLAY_URL" -O "$OVERLAY_TMP" 2>/dev/null || true
-  if [ -f "$OVERLAY_TMP" ]; then
-    OVERLAY_FILE="$OVERLAY_TMP"
-  fi
+    OVERLAY_TMP="/tmp/usb-capture-overlay.png"
+    echo "Downloading overlay from $OVERLAY_URL"
+    curl -sL "$OVERLAY_URL" -o "$OVERLAY_TMP" 2>/dev/null || wget -q "$OVERLAY_URL" -O "$OVERLAY_TMP" 2>/dev/null || true
+    if [ -f "$OVERLAY_TMP" ]; then
+        OVERLAY_FILE="$OVERLAY_TMP"
+    fi
 fi
 
 if [ -n "$OVERLAY_FILE" ] && [ -f "$OVERLAY_FILE" ]; then
-  OVERLAY_INPUT="-i $OVERLAY_FILE"
-  OVERLAY_FILTER="[1:v]scale=${OVERLAY_SCALE}:-1[ovr];[0:v][ovr]overlay=${OVERLAY_X}:${OVERLAY_Y}"
+    OVERLAY_INPUT="-i $OVERLAY_FILE"
+    OVERLAY_FILTER="[1:v]scale=${OVERLAY_SCALE}:-1[ovr];[0:v][ovr]overlay=${OVERLAY_X}:${OVERLAY_Y}"
 fi
 
 # Build input format option
 INPUT_FMT_OPT=""
 if [ -n "$INPUT_PIX_FMT" ]; then
-  INPUT_FMT_OPT="-input_format $INPUT_PIX_FMT"
+    INPUT_FMT_OPT="-input_format $INPUT_PIX_FMT"
 fi
 
 # HDR mode: set input colour metadata and output pixel format
@@ -110,34 +110,34 @@ HDR_INPUT_OPTS=""
 HDR_OUTPUT_OPTS=""
 HDR_FILTER=""
 case "$HDR_MODE" in
-  1)
-    # HDR input + tonemap to SDR, yuv420p out
-    echo "  HDR Mode 1: BT.2020/PQ input, tonemapping to SDR yuv420p"
-    HDR_INPUT_OPTS="-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc"
-    HDR_FILTER="zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=reinhard:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
-    OUTPUT_PIX_FMT="yuv420p"
-    ;;
-  2)
-    # HDR passthrough: keep NV12, propagate colour metadata to output
-    # This is what allows OBS/downstream to classify the stream as HDR
-    echo "  HDR Mode 2: BT.2020/PQ passthrough, NV12 preserved to loopback"
-    HDR_INPUT_OPTS="-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc"
-    HDR_OUTPUT_OPTS="-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -color_range tv"
-    OUTPUT_PIX_FMT="nv12"
-    HDR_FILTER=""
-    ;;
-  3)
-    # Force SDR
-    echo "  HDR Mode 3: Rec.709/SDR, yuv420p out"
-    HDR_INPUT_OPTS="-color_primaries bt709 -color_trc bt709 -colorspace bt709"
-    OUTPUT_PIX_FMT="yuv420p"
-    HDR_FILTER=""
-    ;;
-  *)
-    # Mode 0: Auto
-    echo "  HDR Mode 0: Auto (trusting device colour reporting, NV12 preserved)"
-    OUTPUT_PIX_FMT="nv12"
-    ;;
+    1)
+        # HDR input + tonemap to SDR, yuv420p out
+        echo "  HDR Mode 1: BT.2020/PQ input, tonemapping to SDR yuv420p"
+        HDR_INPUT_OPTS="-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc"
+        HDR_FILTER="zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=reinhard:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+        OUTPUT_PIX_FMT="yuv420p"
+        ;;
+    2)
+        # HDR passthrough: keep NV12, propagate colour metadata to output
+        # This is what allows OBS/downstream to classify the stream as HDR
+        echo "  HDR Mode 2: BT.2020/PQ passthrough, NV12 preserved to loopback"
+        HDR_INPUT_OPTS="-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc"
+        HDR_OUTPUT_OPTS="-color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -color_range tv"
+        OUTPUT_PIX_FMT="nv12"
+        HDR_FILTER=""
+        ;;
+    3)
+        # Force SDR
+        echo "  HDR Mode 3: Rec.709/SDR, yuv420p out"
+        HDR_INPUT_OPTS="-color_primaries bt709 -color_trc bt709 -colorspace bt709"
+        OUTPUT_PIX_FMT="yuv420p"
+        HDR_FILTER=""
+        ;;
+    *)
+        # Mode 0: Auto
+        echo "  HDR Mode 0: Auto (trusting device colour reporting, NV12 preserved)"
+        OUTPUT_PIX_FMT="nv12"
+        ;;
 esac
 
 echo "Starting FFmpeg: $IN -> $OUT at ${VID_SIZE}@${FPS}fps (format: ${INPUT_FORMAT}, out: ${OUTPUT_PIX_FMT})"
@@ -145,50 +145,50 @@ echo "Starting FFmpeg: $IN -> $OUT at ${VID_SIZE}@${FPS}fps (format: ${INPUT_FOR
 # MJPG: decode then re-encode to clean MJPEG so the loopback presents native MJPG.
 # Decoding absorbs hardware corruption; re-encoding always produces a well-formed output frame regardless of what the physical device sent.
 if [ "$INPUT_FORMAT" = "MJPG" ] && [ -z "$FILTERS" ] && [ -z "$OVERLAY_FILE" ]; then
-  echo "  Mode: MJPG decode → MJPEG re-encode (native MJPG in loopback, corruption absorbed)"
-  ffmpeg -hide_banner -loglevel info \
-    -thread_queue_size 8 \
-    -f v4l2 -input_format mjpeg -framerate "$FPS" -video_size "$VID_SIZE" \
-    -fflags +genpts+discardcorrupt -err_detect ignore_err \
-    -i "$IN" \
-    -vcodec mjpeg -q:v 2 -r "$FPS" \
-    -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
+    echo "  Mode: MJPG decode → MJPEG re-encode (native MJPG in loopback, corruption absorbed)"
+    ffmpeg -hide_banner -loglevel info \
+        -thread_queue_size 8 \
+        -f v4l2 -input_format mjpeg -framerate "$FPS" -video_size "$VID_SIZE" \
+        -fflags +genpts+discardcorrupt -err_detect ignore_err \
+        -i "$IN" \
+        -vcodec mjpeg -q:v 2 -r "$FPS" \
+        -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
 else
-  # Build filter string
-  FINAL_VF=""
-  if [ -n "$HDR_FILTER" ] && [ -n "$FILTERS" ]; then
-    FINAL_VF="${HDR_FILTER},${FILTERS}"
-  elif [ -n "$HDR_FILTER" ]; then
-    FINAL_VF="${HDR_FILTER}"
-  elif [ -n "$FILTERS" ]; then
-    FINAL_VF="${FILTERS}"
-  fi
+    # Build filter string
+    FINAL_VF=""
+    if [ -n "$HDR_FILTER" ] && [ -n "$FILTERS" ]; then
+        FINAL_VF="${HDR_FILTER},${FILTERS}"
+    elif [ -n "$HDR_FILTER" ]; then
+        FINAL_VF="${HDR_FILTER}"
+    elif [ -n "$FILTERS" ]; then
+        FINAL_VF="${FILTERS}"
+    fi
 
-  if [ -n "$OVERLAY_FILTER" ]; then
-    FILTER_COMPLEX="${OVERLAY_FILTER}"
-    [ -n "$FINAL_VF" ] && FILTER_COMPLEX="${FILTER_COMPLEX},${FINAL_VF}"
-    LD_PRELOAD="${FFMPEG_LD_PRELOAD}" V4L2_HDR_SHIM_DEVICE="$OUT" \
-    ffmpeg -hide_banner -loglevel info \
-      -thread_queue_size 8 \
-      -f v4l2 -framerate "$FPS" -video_size "$VID_SIZE" "$INPUT_FMT_OPT" "$HDR_INPUT_OPTS" -i "$IN" \
-      "$OVERLAY_INPUT" \
-      -filter_complex "$FILTER_COMPLEX" \
-      -vcodec rawvideo -pix_fmt "$OUTPUT_PIX_FMT" -r "$FPS" "$HDR_OUTPUT_OPTS" \
-      -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
-  elif [ -n "$FINAL_VF" ]; then
-    LD_PRELOAD="${FFMPEG_LD_PRELOAD}" V4L2_HDR_SHIM_DEVICE="$OUT" \
-    ffmpeg -hide_banner -loglevel info \
-      -thread_queue_size 8 \
-      -f v4l2 -framerate "$FPS" -video_size "$VID_SIZE" "$INPUT_FMT_OPT" "$HDR_INPUT_OPTS" -i "$IN" \
-      -vf "$FINAL_VF" \
-      -vcodec rawvideo -pix_fmt "$OUTPUT_PIX_FMT" -r "$FPS" "$HDR_OUTPUT_OPTS" \
-      -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
-  else
-    LD_PRELOAD="${FFMPEG_LD_PRELOAD}" V4L2_HDR_SHIM_DEVICE="$OUT" \
-    ffmpeg -hide_banner -loglevel info \
-      -thread_queue_size 8 \
-      -f v4l2 -framerate "$FPS" -video_size "$VID_SIZE" "$INPUT_FMT_OPT" "$HDR_INPUT_OPTS" -i "$IN" \
-      -vcodec rawvideo -pix_fmt "$OUTPUT_PIX_FMT" -r "$FPS" "$HDR_OUTPUT_OPTS" \
-      -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
-  fi
+    if [ -n "$OVERLAY_FILTER" ]; then
+        FILTER_COMPLEX="${OVERLAY_FILTER}"
+        [ -n "$FINAL_VF" ] && FILTER_COMPLEX="${FILTER_COMPLEX},${FINAL_VF}"
+        LD_PRELOAD="${FFMPEG_LD_PRELOAD}" V4L2_HDR_SHIM_DEVICE="$OUT" \
+            ffmpeg -hide_banner -loglevel info \
+            -thread_queue_size 8 \
+            -f v4l2 -framerate "$FPS" -video_size "$VID_SIZE" "$INPUT_FMT_OPT" "$HDR_INPUT_OPTS" -i "$IN" \
+            "$OVERLAY_INPUT" \
+            -filter_complex "$FILTER_COMPLEX" \
+            -vcodec rawvideo -pix_fmt "$OUTPUT_PIX_FMT" -r "$FPS" "$HDR_OUTPUT_OPTS" \
+            -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
+    elif [ -n "$FINAL_VF" ]; then
+        LD_PRELOAD="${FFMPEG_LD_PRELOAD}" V4L2_HDR_SHIM_DEVICE="$OUT" \
+            ffmpeg -hide_banner -loglevel info \
+            -thread_queue_size 8 \
+            -f v4l2 -framerate "$FPS" -video_size "$VID_SIZE" "$INPUT_FMT_OPT" "$HDR_INPUT_OPTS" -i "$IN" \
+            -vf "$FINAL_VF" \
+            -vcodec rawvideo -pix_fmt "$OUTPUT_PIX_FMT" -r "$FPS" "$HDR_OUTPUT_OPTS" \
+            -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
+    else
+        LD_PRELOAD="${FFMPEG_LD_PRELOAD}" V4L2_HDR_SHIM_DEVICE="$OUT" \
+            ffmpeg -hide_banner -loglevel info \
+            -thread_queue_size 8 \
+            -f v4l2 -framerate "$FPS" -video_size "$VID_SIZE" "$INPUT_FMT_OPT" "$HDR_INPUT_OPTS" -i "$IN" \
+            -vcodec rawvideo -pix_fmt "$OUTPUT_PIX_FMT" -r "$FPS" "$HDR_OUTPUT_OPTS" \
+            -f v4l2 -nostdin "$OUT" || echo "FFmpeg stopped"
+    fi
 fi

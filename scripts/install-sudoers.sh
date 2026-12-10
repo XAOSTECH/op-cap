@@ -19,8 +19,8 @@ echo ""
 
 # Validate syntax again
 if ! sudo visudo -c -f "$SUDOERS_FILE"; then
-  echo "ERROR: Sudoers file has syntax errors. Aborting."
-  exit 1
+    echo "ERROR: Sudoers file has syntax errors. Aborting."
+    exit 1
 fi
 
 # Install

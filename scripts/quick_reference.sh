@@ -19,7 +19,7 @@ sudo journalctl -u usb-capture-ffmpeg.service -f | grep -i "corrupt\|timeout"
 # 4. Check captured frame size (should match resolution)
 # For 3840x2160 NV12: 3840 * 2160 * 1.5 = 12,441,600 bytes/frame
 ffmpeg -f v4l2 -video_size 3840x2160 -framerate 30 -i /dev/video0 -t 1 -f rawvideo /tmp/test.raw 2>&1 | grep -i "corrupt"
-ls -lh /tmp/test.raw  # Check size
+ls -lh /tmp/test.raw # Check size
 
 # ===========================================
 # USB POWER MANAGEMENT
@@ -95,7 +95,7 @@ dmesg | grep -iE "usb.*error|xhci.*error" | tail -20
 lsusb -v -d 3188:1000 2>/dev/null | grep -i "speed\|bcdUSB"
 
 # Show USB device power info
-cat /sys/bus/usb/devices/3-1/power/control  # Replace 3-1 with your device
+cat /sys/bus/usb/devices/3-1/power/control # Replace 3-1 with your device
 
 # ===========================================
 # FFMPEG COMMAND TEMPLATES
@@ -133,17 +133,17 @@ sudo modprobe -r v4l2loopback && sudo modprobe v4l2loopback video_nr=10 card_lab
 # ===========================================
 
 collect_diagnostics() {
-  echo "Collecting diagnostics..."
-  mkdir -p /tmp/op-cap-diag
-  journalctl -u usb-capture-ffmpeg.service -n 200 > /tmp/op-cap-diag/ffmpeg.log
-  dmesg | tail -100 > /tmp/op-cap-diag/dmesg.log
-  lsusb -vvv > /tmp/op-cap-diag/lsusb.log
-  cat /etc/default/usb-capture > /tmp/op-cap-diag/usb-capture.conf
-  uname -a > /tmp/op-cap-diag/uname.log
-  ffmpeg -version > /tmp/op-cap-diag/ffmpeg_version.log
-  tar czf /tmp/op-cap-diagnostics.tar.gz -C /tmp op-cap-diag
-  echo "Diagnostics saved to: /tmp/op-cap-diagnostics.tar.gz"
-  echo "Compressed size: $(du -h /tmp/op-cap-diagnostics.tar.gz | cut -f1)"
+    echo "Collecting diagnostics..."
+    mkdir -p /tmp/op-cap-diag
+    journalctl -u usb-capture-ffmpeg.service -n 200 >/tmp/op-cap-diag/ffmpeg.log
+    dmesg | tail -100 >/tmp/op-cap-diag/dmesg.log
+    lsusb -vvv >/tmp/op-cap-diag/lsusb.log
+    cat /etc/default/usb-capture >/tmp/op-cap-diag/usb-capture.conf
+    uname -a >/tmp/op-cap-diag/uname.log
+    ffmpeg -version >/tmp/op-cap-diag/ffmpeg_version.log
+    tar czf /tmp/op-cap-diagnostics.tar.gz -C /tmp op-cap-diag
+    echo "Diagnostics saved to: /tmp/op-cap-diagnostics.tar.gz"
+    echo "Compressed size: $(du -h /tmp/op-cap-diagnostics.tar.gz | cut -f1)"
 }
 
 collect_diagnostics

@@ -3,11 +3,11 @@ set -euo pipefail
 BASEDIR=$(cd "$(dirname "$0")/.." && pwd)
 
 if [ -f "$BASEDIR/scripts/usbreset" ]; then
-  rm -f "$BASEDIR/scripts/usbreset"
+    rm -f "$BASEDIR/scripts/usbreset"
 fi
 
 if [ -x "$BASEDIR/scripts/generate_obs_aliases.sh" ]; then
-  "$BASEDIR/scripts/generate_obs_aliases.sh" --remove || true
+    "$BASEDIR/scripts/generate_obs_aliases.sh" --remove || true
 fi
 
 # Remove udev rules
