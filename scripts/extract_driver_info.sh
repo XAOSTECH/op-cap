@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Extract and document official UGREEN driver information  
+# Extract and document official UGREEN driver information
 # This parses the Windows .inf file to create Linux device documentation
 # Source: driver/Build.0.15.12/Drivers/uvclower.inf
 
@@ -10,8 +10,8 @@ DRIVER_INF="$BASEDIR/driver/Build.0.15.12/Drivers/uvclower.inf"
 DRIVER_DOC="$BASEDIR/docs/DRIVER_INFO.md"
 
 if [ ! -f "$DRIVER_INF" ]; then
-  echo "Error: Driver .inf file not found at $DRIVER_INF"
-  exit 1
+    echo "Error: Driver .inf file not found at $DRIVER_INF"
+    exit 1
 fi
 
 echo "Extracting driver information from: $DRIVER_INF"
@@ -28,7 +28,7 @@ PID=$(echo "$VID_PID" | grep -oE "PID_[0-9A-F]+" | cut -d_ -f2)
 # Format as lsusb shows it (hexadecimal, lowercase)
 VIDPID_READABLE="$(echo "$VID" | tr 'A-Z' 'a-z'):$(echo "$PID" | tr 'A-Z' 'a-z')"
 
-cat > "$DRIVER_DOC" << EOF
+cat >"$DRIVER_DOC" <<EOF
 # UGREEN USB Capture Device - Official Driver Information
 
 ## Device Identification

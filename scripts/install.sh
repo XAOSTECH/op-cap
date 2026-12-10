@@ -4,33 +4,35 @@ BASEDIR=$(cd "$(dirname "$0")/.." && pwd)
 
 echo "Building usbreset tool"
 if command -v gcc >/dev/null 2>&1; then
-  gcc "$BASEDIR/scripts/usbreset.c" -o "$BASEDIR/scripts/usbreset" || { echo "gcc failed"; exit 1; }
-  chmod +x "$BASEDIR/scripts/usbreset"
-  chmod +x "$BASEDIR/scripts/"*.sh || true
-  chmod +x "$BASEDIR/ffmpeg/"*.sh || true
+    gcc "$BASEDIR/scripts/usbreset.c" -o "$BASEDIR/scripts/usbreset" || {
+        echo "gcc failed"; exit 1
+    }
+    chmod +x "$BASEDIR/scripts/usbreset"
+    chmod +x "$BASEDIR/scripts/"*.sh || true
+    chmod +x "$BASEDIR/ffmpeg/"*.sh || true
 else
-  echo "GCC not found. Install build-essential"; exit 1
+    echo "GCC not found. Install build-essential"; exit 1
 fi
 
 # Install all required packages up front - never ask the user to install manually
 echo "Installing required packages for kernel $(uname -r)..."
 sudo apt-get install -y \
-  ffmpeg v4l-utils usbutils jq pulseaudio-utils \
-  v4l2loopback-dkms v4l2loopback-utils \
-  "linux-headers-$(uname -r)" vainfo build-essential
+    ffmpeg v4l-utils usbutils jq pulseaudio-utils \
+    v4l2loopback-dkms v4l2loopback-utils \
+    "linux-headers-$(uname -r)" vainfo build-essential
 
 # Validation checks: ensure required commands exist
 echo "Checking for required dependencies..."
 MISSING=()
 for cmd in ffmpeg v4l2-ctl modprobe systemctl udevadm lsusb journalctl; do
-  if ! command -v "$cmd" >/dev/null 2>&1; then
-    MISSING+=("$cmd")
-  fi
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        MISSING+=("$cmd")
+    fi
 done
 
 if [ ${#MISSING[@]} -ne 0 ]; then
-  echo "Error: still missing after install: ${MISSING[*]}. Check apt output above."
-  exit 1
+    echo "Error: still missing after install: ${MISSING[*]}. Check apt output above."
+    exit 1
 fi
 
 # Check optional utilities (no action taken if absent)
@@ -38,34 +40,34 @@ fi
 # Interactive selection: detect /dev/video* and ask the user which to use
 echo "Detecting available video devices..."
 mapfile -t VIDEO_DEVICES < <(
-  for _d in /dev/video*; do
-    [ -c "$_d" ] || continue
-    if command -v v4l2-ctl >/dev/null 2>&1; then
-      v4l2-ctl -d "$_d" --list-formats 2>/dev/null | grep -q '\[0\]' || continue
-      udevadm info -q property -n "$_d" 2>/dev/null | grep -q 'ID_BUS=usb' || continue
-    fi
-    echo "$_d"
-  done
+    for _d in /dev/video*; do
+        [ -c "$_d" ] || continue
+        if command -v v4l2-ctl >/dev/null 2>&1; then
+            v4l2-ctl -d "$_d" --list-formats 2>/dev/null | grep -q '\[0\]' || continue
+            udevadm info -q property -n "$_d" 2>/dev/null | grep -q 'ID_BUS=usb' || continue
+        fi
+        echo "$_d"
+    done
 )
 if [ ${#VIDEO_DEVICES[@]} -eq 0 ]; then
-  echo "No video capture devices found. Plug in your capture device and re-run."
-  exit 1
+    echo "No video capture devices found. Plug in your capture device and re-run."
+    exit 1
 fi
 if [ ${#VIDEO_DEVICES[@]} -eq 1 ]; then
-  CHOSEN=${VIDEO_DEVICES[0]}
+    CHOSEN=${VIDEO_DEVICES[0]}
 else
-  echo "Multiple video devices found, please select one by number:"
-  for i in "${!VIDEO_DEVICES[@]}"; do
-    echo "[$i] ${VIDEO_DEVICES[$i]}"
-  done
-  while true; do
-    read -rp "Choice: " CHOICE
-    if [[ "$CHOICE" =~ ^[0-9]+$ ]] && [ "$CHOICE" -ge 0 ] && [ "$CHOICE" -lt "${#VIDEO_DEVICES[@]}" ]; then
-      CHOSEN=${VIDEO_DEVICES[$CHOICE]}
-      break
-    fi
-    echo "Invalid choice"
-  done
+    echo "Multiple video devices found, please select one by number:"
+    for i in "${!VIDEO_DEVICES[@]}"; do
+        echo "[$i] ${VIDEO_DEVICES[$i]}"
+    done
+    while true; do
+        read -rp "Choice: " CHOICE
+        if [[ "$CHOICE" =~ ^[0-9]+$ ]] && [ "$CHOICE" -ge 0 ] && [ "$CHOICE" -lt "${#VIDEO_DEVICES[@]}" ]; then
+            CHOSEN=${VIDEO_DEVICES[$CHOICE]}
+            break
+        fi
+        echo "Invalid choice"
+    done
 fi
 
 echo "Using device: $CHOSEN"
@@ -80,38 +82,38 @@ VIDPID="${ID_VENDOR_ID}:${ID_MODEL_ID}"
 # Parse device formats to auto-detect best resolution/fps
 echo "Detecting device capabilities..."
 if [ -x "$BASEDIR/scripts/parse_formats.sh" ]; then
-  FORMAT_INFO=$("$BASEDIR/scripts/parse_formats.sh" "$CHOSEN" 2>/dev/null || true)
-  if [ -n "$FORMAT_INFO" ]; then
-    eval "$FORMAT_INFO"
-    echo "Detected: ${USB_CAPTURE_BEST_RES:-1920x1080} @ ${USB_CAPTURE_BEST_FPS:-30}fps (${USB_CAPTURE_BEST_FORMAT:-YUYV})"
-  else
+    FORMAT_INFO=$("$BASEDIR/scripts/parse_formats.sh" "$CHOSEN" 2>/dev/null || true)
+    if [ -n "$FORMAT_INFO" ]; then
+        eval "$FORMAT_INFO"
+        echo "Detected: ${USB_CAPTURE_BEST_RES:-1920x1080} @ ${USB_CAPTURE_BEST_FPS:-30}fps (${USB_CAPTURE_BEST_FORMAT:-YUYV})"
+    else
+        USB_CAPTURE_BEST_RES="1920x1080"
+        USB_CAPTURE_BEST_FPS="30"
+        USB_CAPTURE_WIDTH="1920"
+        USB_CAPTURE_HEIGHT="1080"
+        echo "Could not detect formats, using defaults: 1920x1080@30fps"
+    fi
+else
     USB_CAPTURE_BEST_RES="1920x1080"
     USB_CAPTURE_BEST_FPS="30"
     USB_CAPTURE_WIDTH="1920"
     USB_CAPTURE_HEIGHT="1080"
-    echo "Could not detect formats, using defaults: 1920x1080@30fps"
-  fi
-else
-  USB_CAPTURE_BEST_RES="1920x1080"
-  USB_CAPTURE_BEST_FPS="30"
-  USB_CAPTURE_WIDTH="1920"
-  USB_CAPTURE_HEIGHT="1080"
-  echo "Format parser not found, using defaults: 1920x1080@30fps"
+    echo "Format parser not found, using defaults: 1920x1080@30fps"
 fi
 
 # Try to find a persistent path (/dev/v4l/by-id or by-path)
 PERSISTENT_PATH=$CHOSEN
 if [ -d /dev/v4l/by-id ]; then
-  BY_ID=$(ls -1 /dev/v4l/by-id/* 2>/dev/null | grep -i "${ID_VENDOR:-}\|${ID_MODEL:-}" | head -n1 || true)
-  if [ -n "$BY_ID" ]; then
-    PERSISTENT_PATH=$BY_ID
-  fi
+    BY_ID=$(ls -1 /dev/v4l/by-id/* 2>/dev/null | grep -i "${ID_VENDOR:-}\|${ID_MODEL:-}" | head -n1 || true)
+    if [ -n "$BY_ID" ]; then
+        PERSISTENT_PATH=$BY_ID
+    fi
 fi
 if [ -d /dev/v4l/by-path ] && [ "$PERSISTENT_PATH" == "$CHOSEN" ]; then
-  BY_PATH=$(readlink -f /dev/v4l/by-path/* 2>/dev/null | grep -F "$CHOSEN" -m1 | head -n1 || true)
-  if [ -n "$BY_PATH" ]; then
-    PERSISTENT_PATH=$BY_PATH
-  fi
+    BY_PATH=$(readlink -f /dev/v4l/by-path/* 2>/dev/null | grep -F "$CHOSEN" -m1 | head -n1 || true)
+    if [ -n "$BY_PATH" ]; then
+        PERSISTENT_PATH=$BY_PATH
+    fi
 fi
 
 echo "Chosen persistent path: $PERSISTENT_PATH"
@@ -123,33 +125,33 @@ REAL_HOME="${HOME}"
 # fall back to logname which always returns the terminal owner
 _ORIG_USER="${SUDO_USER:-}"
 if [ -z "$_ORIG_USER" ] || [ "$_ORIG_USER" = "root" ]; then
-  _ORIG_USER=$(logname 2>/dev/null || who am i 2>/dev/null | awk '{print $1}' || true)
+    _ORIG_USER=$(logname 2>/dev/null || who am i 2>/dev/null | awk '{print $1}' || true)
 fi
 if [ -n "$_ORIG_USER" ] && [ "$_ORIG_USER" != "root" ]; then
-  REAL_HOME=$(getent passwd "$_ORIG_USER" | cut -d: -f6)
+    REAL_HOME=$(getent passwd "$_ORIG_USER" | cut -d: -f6)
 fi
 OBS_SCENES="$REAL_HOME/.config/obs-studio/basic/scenes"
 if [ -d "$OBS_SCENES" ]; then
-  if pgrep -x obs >/dev/null 2>&1; then
-    echo "OBS is running — close it first for scene device path to be updated"
-  else
-    # In loopback mode OBS must read from the virtual device, not the physical one
-    _SCENE_DEV="$CHOSEN"
-    modprobe -n v4l2loopback 2>/dev/null && _SCENE_DEV="/dev/video10" || true
-    _n=0
-    for _fp in "$OBS_SCENES"/*.json; do
-      [ -f "$_fp" ] || continue
-      _count=$(jq --arg dev "$_SCENE_DEV" \
-        '[.sources[]? | select(.id == "v4l2_input" and ((.settings.device_id // "") | startswith("/dev/")) and .settings.device_id != $dev)] | length' \
-        "$_fp" 2>/dev/null) || continue
-      [ "${_count:-0}" -gt 0 ] || continue
-      jq --arg dev "$_SCENE_DEV" \
-        '.sources |= map(if .id == "v4l2_input" and ((.settings.device_id // "") | startswith("/dev/")) and .settings.device_id != $dev then .settings.device_id = $dev | .settings.pixelformat = 0 else . end)' \
-        "$_fp" > "${_fp}.tmp" && mv "${_fp}.tmp" "$_fp"
-      _n=$((_n + _count))
-    done
-    [ "$_n" -gt 0 ] && echo "  Updated $_n v4l2_input source(s) to $_SCENE_DEV" || echo "  No v4l2_input sources found — configure Capcard device in OBS manually"
-  fi
+    if pgrep -x obs >/dev/null 2>&1; then
+        echo "OBS is running — close it first for scene device path to be updated"
+    else
+        # In loopback mode OBS must read from the virtual device, not the physical one
+        _SCENE_DEV="$CHOSEN"
+        modprobe -n v4l2loopback 2>/dev/null && _SCENE_DEV="/dev/video10" || true
+        _n=0
+        for _fp in "$OBS_SCENES"/*.json; do
+            [ -f "$_fp" ] || continue
+            _count=$(jq --arg dev "$_SCENE_DEV" \
+                '[.sources[]? | select(.id == "v4l2_input" and ((.settings.device_id // "") | startswith("/dev/")) and .settings.device_id != $dev)] | length' \
+                "$_fp" 2>/dev/null) || continue
+            [ "${_count:-0}" -gt 0 ] || continue
+            jq --arg dev "$_SCENE_DEV" \
+                '.sources |= map(if .id == "v4l2_input" and ((.settings.device_id // "") | startswith("/dev/")) and .settings.device_id != $dev then .settings.device_id = $dev | .settings.pixelformat = 0 else . end)' \
+                "$_fp" >"${_fp}.tmp" && mv "${_fp}.tmp" "$_fp"
+            _n=$((_n + _count))
+        done
+        [ "$_n" -gt 0 ] && echo "  Updated $_n v4l2_input source(s) to $_SCENE_DEV" || echo "  No v4l2_input sources found — configure Capcard device in OBS manually"
+    fi
 fi
 
 # Optional: configure overlay
@@ -159,21 +161,24 @@ OVERLAY_Y="10"
 OVERLAY_SCALE="500"
 read -rp "Add an overlay image? (URL or local path, leave empty to skip): " OVERLAY_INPUT
 if [ -n "$OVERLAY_INPUT" ]; then
-  if [[ "$OVERLAY_INPUT" =~ ^https?:// ]]; then
-    OVERLAY_URL="$OVERLAY_INPUT"
-    echo "Overlay URL set: $OVERLAY_URL"
-  elif [ -f "$OVERLAY_INPUT" ]; then
-    OVERLAY_FILE="$OVERLAY_INPUT"
-    echo "Overlay file set: $OVERLAY_FILE"
-  else
-    echo "Warning: '$OVERLAY_INPUT' is not a valid URL or existing file. Skipping overlay."
-    OVERLAY_INPUT=""
-  fi
-  if [ -n "$OVERLAY_INPUT" ]; then
-    read -rp "Overlay X position [10]: " inp; OVERLAY_X="${inp:-10}"
-    read -rp "Overlay Y position [10]: " inp; OVERLAY_Y="${inp:-10}"
-    read -rp "Overlay width in pixels [100]: " inp; OVERLAY_SCALE="${inp:-100}"
-  fi
+    if [[ "$OVERLAY_INPUT" =~ ^https?:// ]]; then
+        OVERLAY_URL="$OVERLAY_INPUT"
+        echo "Overlay URL set: $OVERLAY_URL"
+    elif [ -f "$OVERLAY_INPUT" ]; then
+        OVERLAY_FILE="$OVERLAY_INPUT"
+        echo "Overlay file set: $OVERLAY_FILE"
+    else
+        echo "Warning: '$OVERLAY_INPUT' is not a valid URL or existing file. Skipping overlay."
+        OVERLAY_INPUT=""
+    fi
+    if [ -n "$OVERLAY_INPUT" ]; then
+        read -rp "Overlay X position [10]: " inp
+        OVERLAY_X="${inp:-10}"
+        read -rp "Overlay Y position [10]: " inp
+        OVERLAY_Y="${inp:-10}"
+        read -rp "Overlay width in pixels [100]: " inp
+        OVERLAY_SCALE="${inp:-100}"
+    fi
 fi
 
 # Derive audio source name from the video device's USB serial (embedded in persistent path)
@@ -207,7 +212,7 @@ sudo chmod 644 "$ENVFILE"
 
 # Validate the chosen persistent path exists and is a character device or symlink
 if [ ! -e "$PERSISTENT_PATH" ]; then
-  echo "Warning: persistent path $PERSISTENT_PATH does not exist after writing env file. If the device moved ports, re-run this installer after plugging the device in."
+    echo "Warning: persistent path $PERSISTENT_PATH does not exist after writing env file. If the device moved ports, re-run this installer after plugging the device in."
 fi
 
 # Copy udev rule and ensure autosuspend is off
@@ -226,8 +231,8 @@ sudo udevadm trigger || true
 
 # Run device optimisation
 if [ -x "$BASEDIR/scripts/optimise_device.sh" ]; then
-  echo "Running device optimizations..."
-  sudo "$BASEDIR/scripts/optimise_device.sh" "$VIDPID" || true
+    echo "Running device optimizations..."
+    sudo "$BASEDIR/scripts/optimise_device.sh" "$VIDPID" || true
 fi
 
 # Install systemd services
@@ -276,10 +281,10 @@ sudo systemctl enable --now usb-capture-ffmpeg.service usb-capture-monitor.servi
 
 # Ensure systemd units read our /etc/default/usb-capture env file
 if ! sudo grep -q "EnvironmentFile=-/etc/default/usb-capture" /etc/systemd/system/usb-capture-ffmpeg.service 2>/dev/null; then
-  sudo sed -i '/^\[Service\]/a EnvironmentFile=-/etc/default/usb-capture' /etc/systemd/system/usb-capture-ffmpeg.service || true
+    sudo sed -i '/^\[Service\]/a EnvironmentFile=-/etc/default/usb-capture' /etc/systemd/system/usb-capture-ffmpeg.service || true
 fi
 if ! sudo grep -q "EnvironmentFile=-/etc/default/usb-capture" /etc/systemd/system/usb-capture-monitor.service 2>/dev/null; then
-  sudo sed -i '/^\[Service\]/a EnvironmentFile=-/etc/default/usb-capture' /etc/systemd/system/usb-capture-monitor.service || true
+    sudo sed -i '/^\[Service\]/a EnvironmentFile=-/etc/default/usb-capture' /etc/systemd/system/usb-capture-monitor.service || true
 fi
 sudo systemctl daemon-reload || true
 # Restart so the service picks up the updated /etc/default/usb-capture immediately
@@ -288,8 +293,8 @@ echo "  Capture service restarted (${USB_CAPTURE_BEST_FORMAT:-YUYV} @ ${USB_CAPT
 
 # Install host launch aliases (sobs/cobs)
 if [ -x "$BASEDIR/scripts/generate_obs_aliases.sh" ]; then
-  echo "Installing OBS safety aliases (sobs, cobs)..."
-  "$BASEDIR/scripts/generate_obs_aliases.sh" --basedir "$BASEDIR" || true
+    echo "Installing OBS safety aliases (sobs, cobs)..."
+    "$BASEDIR/scripts/generate_obs_aliases.sh" --basedir "$BASEDIR" || true
 fi
 
 echo "Install process finished. Check service status with: sudo systemctl status usb-capture-ffmpeg.service usb-capture-monitor.service"
