@@ -18,9 +18,12 @@
   numeric pixelformat codes (`v4l2_fourcc()` uint32 little-endian integers)
 - `clear_obs_crash_sentinel()` helper; respects `$XDG_CONFIG_HOME` per the OBS source
 
-## [0.1.3] - 2026-11-16 (re-release)
+## [0.1.3] - 2026-12-14 (re-release)
 
 ### Fixed
+- apply ShellCheck, shfmt and CodeQL remediation
+- kill CEF child processes after SIGKILL to prevent tee stall
+- prevent leading space in OBS_ARGS breaking --startstreaming
 - apply automated ShellCheck and CodeQL remediation
 - resolve crash dialog, reconnect loop death, sudo expiry, wrong format
 - prevent set -e exit when OBS ini keys are absent
@@ -29,6 +32,7 @@
 - confirm dialog, device re-enumeration, monitor service
 
 ### Changed
+- chore(dc-init): load workflows,actions,docs
 - chore: humanise hard-wrapped comments and prose
 - chore(dc-init): update workflows,actions,docs
 - Potential fix for code scanning alert no. 2: Uncontrolled data used in path expression
