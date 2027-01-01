@@ -25,11 +25,11 @@
 - kill CEF child processes after SIGKILL to prevent tee stall
 - prevent leading space in OBS_ARGS breaking --startstreaming
 - apply automated ShellCheck and CodeQL remediation
-- resolve crash dialog, reconnect loop death, sudo expiry, wrong format
+- resolve crash dialogue, reconnect loop death, sudo expiry, wrong format
 - prevent set -e exit when OBS ini keys are absent
 - resolve notification loops and restart issues
 - restart OBS on unexpected streaming stop
-- confirm dialog, device re-enumeration, monitor service
+- confirm dialogue, device re-enumeration, monitor service
 
 ### Changed
 - chore(dc-init): load workflows,actions,docs

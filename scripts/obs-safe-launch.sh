@@ -36,7 +36,7 @@ WAS_STREAMING=0
 AUTO_RESUME_ENABLED=1 # Enable auto-resume by default
 # Set to 1 when the wrapper killed OBS intentionally; suppresses --safe-mode on next launch
 SAFE_MODE_OVERRIDE=0
-# OBS crash sentinel directory (obs-studio 32+). Deleting run_* files before restart prevents the blocking "Crash Detected" dialog after an unclean exit (SIGKILL).
+# OBS crash sentinel directory (obs-studio 32+). Deleting run_* files before restart prevents the blocking "Crash Detected" dialogue after an unclean exit (SIGKILL).
 # Respects $XDG_CONFIG_HOME per the OBS source (os_get_config_path).
 OBS_CRASH_SENTINEL_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/obs-studio/.sentinel"
 
@@ -1140,7 +1140,7 @@ main() {
         [ "${SAFE_MODE_OVERRIDE:-0}" -eq 1 ] && _this_safe_flag=""
         SAFE_MODE_OVERRIDE=0 # reset before run_obs so sentinel check can re-arm it for the next restart
 
-        # Always clear the OBS crash sentinel before launch so the "Crash Detected" blocking dialog never appears. OBS 32+ removed --disable-shutdown-check; the only bypass is deleting ~/.config/obs-studio/.sentinel/run_* before startup.
+        # Always clear the OBS crash sentinel before launch so the "Crash Detected" blocking dialogue never appears. OBS 32+ removed --disable-shutdown-check; the only bypass is deleting ~/.config/obs-studio/.sentinel/run_* before startup.
         # Without this, any SIGKILL (including intentional reconnect kills) triggers the modal, blocking the restart indefinitely — and --startstreaming is also ignored in safe mode.
         clear_obs_crash_sentinel
 
